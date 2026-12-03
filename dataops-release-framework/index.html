@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unified DataOps Release Framework</title>
+<meta name="description" content="One source-control, CI/CD and release-management framework for Snowflake, Azure Data Factory and Power BI on Azure DevOps. A reference implementation by Baharath Bathula.">
+<meta name="author" content="Baharath Bathula">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://baharathbathula.com/dataops-release-framework/">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Baharath Bathula">
+<meta property="og:url" content="https://baharathbathula.com/dataops-release-framework/">
+<meta property="og:title" content="Unified DataOps Release Framework">
+<meta property="og:description" content="One source-control, CI/CD and release-management framework for Snowflake, Azure Data Factory and Power BI on Azure DevOps. A reference implementation by Baharath Bathula.">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a left rail of section links beside one reading column. The three
+     platform colours are the only chroma on the page and always mean the same
+     three platforms; pass and fail are the only other colours. */
+  --ground: #F1F3F2;
+  --surface: #FFFFFF;
+  --sunken: #E6EAE8;
+  --ink: #121A2D;
+  --muted: #566078;
+  --line: #CFD5DC;
+  --snow: #0A86AB;
+  --adf: #5345C6;
+  --pbi: #A87400;
+  --pass: #157A52;
+  --fail: #BF3228;
+  --code-str: #1C6E55;
+  --code-key: #7A3F8F;
+  --display: "Bricolage Grotesque", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0F1626;
+    --surface: #172036;
+    --sunken: #0B111E;
+    --ink: #E9EDF5;
+    --muted: #A0ABC2;
+    --line: #2C3856;
+    --snow: #4FC4E8;
+    --adf: #9C94F5;
+    --pbi: #EFBF3A;
+    --pass: #4CC38F;
+    --fail: #F0766C;
+    --code-str: #7FD1B3;
+    --code-key: #D3A4E4;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #0F1626;
+  --surface: #172036;
+  --sunken: #0B111E;
+  --ink: #E9EDF5;
+  --muted: #A0ABC2;
+  --line: #2C3856;
+  --snow: #4FC4E8;
+  --adf: #9C94F5;
+  --pbi: #EFBF3A;
+  --pass: #4CC38F;
+  --fail: #F0766C;
+  --code-str: #7FD1B3;
+  --code-key: #D3A4E4;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 20px; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+a { color: inherit; text-underline-offset: 3px; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+code, .mono { font-family: var(--mono); font-size: 0.875em; }
+p { margin: 0; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+
+.shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); max-width: 1440px; margin: 0 auto; }
+
+/* ---------- rail ---------- */
+.rail {
+  position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto;
+  padding: 32px 20px 32px 28px; display: flex; flex-direction: column; gap: 28px;
+}
+.rail-name { font: 700 1.05rem/1.25 var(--display); letter-spacing: -0.01em; }
+.rail nav { display: flex; flex-direction: column; gap: 2px; }
+.rail nav a {
+  text-decoration: none; padding: 6px 10px; margin-left: -10px; border-radius: 6px;
+  color: var(--muted); font-size: 0.925rem; line-height: 1.3;
+}
+.rail nav a:hover { color: var(--ink); background: var(--sunken); }
+.rail nav a[aria-current="true"] { color: var(--ink); font-weight: 600; background: var(--sunken); }
+.legend { display: flex; flex-direction: column; gap: 8px; font-size: 0.875rem; color: var(--muted); }
+.legend span { display: flex; align-items: center; gap: 8px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.swatch.snowflake { background: var(--snow); }
+.swatch.adf { background: var(--adf); }
+.swatch.powerbi { background: var(--pbi); }
+
+main { min-width: 0; padding: 44px clamp(16px, 4vw, 56px) 120px 28px; }
+section { padding-top: 84px; }
+section > h2 { font: 700 clamp(1.5rem, 2.6vw, 2rem)/1.15 var(--display); letter-spacing: -0.02em; margin-bottom: 14px; }
+section > .lede { max-width: 68ch; color: var(--muted); margin-bottom: 28px; }
+h3 { font: 600 1.02rem/1.35 var(--body); margin: 28px 0 10px; }
+.prose { max-width: 68ch; display: flex; flex-direction: column; gap: 12px; }
+.note { font-size: 0.875rem; color: var(--muted); max-width: 76ch; margin-top: 14px; }
+
+/* ---------- hero ---------- */
+.hero { padding-top: 0; }
+.hero h1 {
+  font: 800 clamp(2.3rem, 5.4vw, 4.1rem)/0.98 var(--display);
+  letter-spacing: -0.035em; max-width: 17ch;
+}
+.hero .lede { font-size: 1.12rem; line-height: 1.55; max-width: 62ch; margin-top: 22px; color: var(--ink); }
+.byline { margin-top: 16px; color: var(--muted); font-size: 0.925rem; max-width: 70ch; }
+.byline strong { color: var(--ink); font-weight: 600; }
+
+/* ---------- file chips ---------- */
+.file {
+  display: inline-block; font: 400 0.8rem/1.35 var(--mono); text-align: left;
+  background: var(--sunken); border: 1px solid var(--line); border-radius: 6px;
+  padding: 2px 7px; cursor: pointer; overflow-wrap: anywhere;
+}
+.file:hover { border-color: var(--ink); }
+.files { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- release run ---------- */
+.run { margin-top: 36px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.tab {
+  background: transparent; border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 14px; cursor: pointer; font-size: 0.925rem; line-height: 1.3;
+}
+.tab:hover { border-color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 500; }
+.run-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(270px, 1fr); gap: 20px; align-items: start; }
+.board-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.board { display: grid; grid-template-columns: 112px repeat(5, minmax(96px, 1fr)); min-width: 600px; }
+.board > div { padding: 8px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); min-width: 0; }
+.board > div:nth-child(6n) { border-right: 0; }
+.board > div:nth-last-child(-n+6) { border-bottom: 0; }
+.stage-head { background: var(--sunken); }
+.stage-head b { display: block; font: 700 0.98rem/1.2 var(--display); letter-spacing: -0.01em; }
+.stage-head span { display: block; font-size: 0.76rem; color: var(--muted); line-height: 1.3; margin-top: 3px; }
+.lane-head { display: flex; flex-direction: column; justify-content: center; font-weight: 600; font-size: 0.9rem; line-height: 1.25; border-left: 5px solid var(--lane); }
+.lane-head small { font-weight: 400; color: var(--muted); font-size: 0.76rem; }
+.lane-snowflake { --lane: var(--snow); }
+.lane-adf { --lane: var(--adf); }
+.lane-powerbi { --lane: var(--pbi); }
+.lane-together { --lane: var(--ink); }
+.cell { display: flex; align-items: stretch; }
+.chip {
+  flex: 1; min-height: 44px; display: flex; align-items: center; border-radius: 7px;
+  padding: 6px 8px; font-size: 0.78rem; line-height: 1.25; border: 1.5px solid transparent; overflow-wrap: anywhere;
+  transition: background-color 0.25s, border-color 0.25s;
+}
+.chip[data-s="idle"] { border: 1.5px dotted var(--line); color: transparent; }
+.chip[data-s="done"] { background: color-mix(in srgb, var(--lane) 16%, var(--surface)); border-color: var(--lane); font-weight: 500; }
+.chip[data-s="validate"] { border: 1.5px dashed var(--lane); }
+.chip[data-s="plan"] { border: 1.5px dotted var(--lane); color: var(--muted); }
+.chip[data-s="skip"] { color: var(--muted); border: 1.5px dotted var(--line); }
+.chip[data-s="wait"] {
+  color: var(--muted); border-color: var(--line);
+  background: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--muted) 16%, transparent) 7px 9px);
+}
+.chip[data-s="fail"] { background: color-mix(in srgb, var(--fail) 14%, var(--surface)); border-color: var(--fail); color: var(--fail); font-weight: 600; }
+.chip.just { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 22%, transparent); }
+
+.run-side { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; min-height: 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); align-items: center; }
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
+  padding: 7px 12px; cursor: pointer; font-size: 0.9rem; line-height: 1.2;
+}
+.btn:hover:not(:disabled) { border-color: var(--ink); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.primary { background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 500; }
+.step-count { margin-left: auto; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.log { list-style: none; margin: 0; padding: 4px 12px 12px; max-height: 372px; overflow-y: auto; display: flex; flex-direction: column; }
+.log li { padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; line-height: 1.5; color: var(--muted); }
+.log li:last-child { border-bottom: 0; color: var(--ink); }
+.log li b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 3px; }
+.log li .file { margin-top: 8px; }
+.log .verdict { color: var(--fail); font-family: var(--mono); font-size: 0.78rem; display: block; margin-top: 6px; overflow-wrap: anywhere; }
+.keyrow { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
+.keyrow span { display: inline-flex; align-items: center; gap: 6px; }
+.keyrow i { width: 26px; height: 14px; border-radius: 4px; display: inline-block; --lane: var(--muted); }
+.keyrow i.done { background: color-mix(in srgb, var(--muted) 22%, var(--surface)); border: 1.5px solid var(--muted); }
+.keyrow i.validate { border: 1.5px dashed var(--muted); }
+.keyrow i.skip { border: 1.5px dotted var(--line); }
+.keyrow i.wait { border: 1.5px solid var(--line); background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--muted) 30%, transparent) 5px 7px); }
+.keyrow i.fail { border: 1.5px solid var(--fail); background: color-mix(in srgb, var(--fail) 14%, var(--surface)); }
+
+/* ---------- principles ---------- */
+.rule { font: 700 clamp(1.25rem, 2.3vw, 1.7rem)/1.25 var(--display); letter-spacing: -0.015em; max-width: 30ch; }
+.split { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 40px; align-items: start; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 32px; }
+.facts h3 { margin: 0 0 4px; }
+.facts p { color: var(--muted); font-size: 0.95rem; }
+
+/* ---------- figures ---------- */
+figure { margin: 0; }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 760px; height: auto; color: var(--ink); font-family: var(--body); }
+figcaption { font-size: 0.875rem; color: var(--muted); margin-top: 10px; max-width: 80ch; }
+.s-ink { stroke: currentColor; fill: none; }
+.f-surface { fill: var(--sunken); stroke: currentColor; }
+.f-snow { fill: color-mix(in srgb, var(--snow) 18%, var(--surface)); stroke: var(--snow); }
+.f-adf { fill: color-mix(in srgb, var(--adf) 18%, var(--surface)); stroke: var(--adf); }
+.f-pbi { fill: color-mix(in srgb, var(--pbi) 20%, var(--surface)); stroke: var(--pbi); }
+.f-none { fill: none; stroke: currentColor; }
+.t { fill: currentColor; font-size: 13px; }
+.t-b { fill: currentColor; font-size: 13px; font-weight: 600; }
+.t-m { fill: var(--muted); font-size: 11.5px; }
+.t-code { fill: currentColor; font-size: 11px; font-family: var(--mono); }
+.dot { fill: var(--surface); stroke: currentColor; stroke-width: 2; }
+.dot-main { fill: currentColor; }
+
+/* ---------- tables ---------- */
+.tbl-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+thead th { font-weight: 600; font-size: 0.82rem; color: var(--muted); background: var(--sunken); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+td.req { min-width: 230px; max-width: 34ch; font-weight: 500; }
+td.how { min-width: 260px; color: var(--muted); }
+td.where { min-width: 260px; }
+.group-row td { background: var(--sunken); font: 700 0.95rem/1.3 var(--display); letter-spacing: -0.01em; }
+.act { display: inline-block; padding: 1px 8px; border-radius: 5px; font-size: 0.8rem; border: 1.5px solid var(--lane, var(--line)); }
+.act.deploy { background: color-mix(in srgb, var(--lane) 16%, var(--surface)); font-weight: 600; }
+.act.validate { border-style: dashed; }
+.act.skip { border: 1.5px dotted var(--line); color: var(--muted); }
+.ok { color: var(--pass); font-weight: 600; }
+.bad { color: var(--fail); font-weight: 600; }
+
+/* ---------- contract breaker ---------- */
+.breaker { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; }
+.pane { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; min-width: 0; overflow: hidden; }
+.pane h3 { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--sunken); font-size: 0.86rem; }
+.pane pre { margin: 0; padding: 14px; overflow-x: auto; font: 400 0.8rem/1.6 var(--mono); white-space: pre; }
+.pane pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.del { color: var(--fail); }
+.add { color: var(--pass); }
+
+/* ---------- reverse order strip ---------- */
+.order { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; counter-reset: step; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.order > div { padding: 16px; border-right: 1px solid var(--line); border-top: 5px solid var(--lane, var(--ink)); }
+.order > div:last-child { border-right: 0; }
+.order b { display: block; font-weight: 600; }
+.order b::before { counter-increment: step; content: counter(step) ". "; }
+.order p { font-size: 0.875rem; color: var(--muted); margin-top: 4px; }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+.cols ul, .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.cols li, .steps li { max-width: 62ch; }
+
+/* ---------- code browser ---------- */
+.starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.start { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.start:hover { border-color: var(--ink); }
+.start b { display: block; font: 500 0.8rem/1.4 var(--mono); overflow-wrap: anywhere; }
+.start span { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+.browser { display: grid; grid-template-columns: 290px minmax(0, 1fr); height: 680px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.tree { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.tree input {
+  margin: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--ground); color: var(--ink); font: inherit; font-size: 0.875rem;
+}
+.tree-list { overflow-y: auto; padding: 0 6px 12px; flex: 1; font-size: 0.86rem; }
+.tree-list ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
+.tree-list > ul { padding-left: 0; }
+.node { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 3px 8px; border-radius: 5px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
+.node:hover { background: var(--sunken); }
+.node.dir { font-weight: 600; }
+.node.dir::before { content: "+ "; color: var(--muted); font-family: var(--mono); }
+.node.dir[aria-expanded="true"]::before { content: "- "; }
+.node.leaf[aria-current="true"] { background: var(--ink); color: var(--ground); }
+.viewer { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.viewer-head { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); background: var(--sunken); }
+.viewer-head .path { font: 500 0.82rem/1.4 var(--mono); overflow-wrap: anywhere; flex: 1; min-width: 0; }
+.viewer-head .meta { font-size: 0.78rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.viewer pre { margin: 0; padding: 16px; overflow: auto; flex: 1; font: 400 0.8rem/1.62 var(--mono); tab-size: 4; }
+.hljs-comment, .hljs-quote { color: var(--muted); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-section, .hljs-name { font-weight: 600; }
+.hljs-string, .hljs-regexp, .hljs-addition { color: var(--code-str); }
+.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-title, .hljs-symbol, .hljs-bullet { color: var(--code-key); }
+.hljs-number, .hljs-literal, .hljs-meta { color: var(--code-key); }
+.hljs-deletion { color: var(--fail); }
+
+/* ---------- questions ---------- */
+.qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; }
+.qa h3 { margin: 0 0 6px; }
+.qa p { color: var(--muted); font-size: 0.95rem; }
+.qa .file { margin-top: 8px; }
+
+@media (max-width: 1080px) {
+  .run-body, .split, .breaker { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .rail {
+    position: sticky; z-index: 5; flex-direction: row; align-items: center; gap: 14px;
+    padding: 10px 16px; background: var(--ground); border-bottom: 1px solid var(--line);
+    overflow-x: auto; max-height: none;
+  }
+  .rail-name { white-space: nowrap; font-size: 0.95rem; }
+  .rail nav { flex-direction: row; gap: 2px; }
+  .rail nav a { white-space: nowrap; margin-left: 0; }
+  .legend { display: none; }
+  main { padding: 28px 16px 96px; }
+  html { scroll-padding-top: 64px; }
+  .facts, .cols, .qa { grid-template-columns: minmax(0, 1fr); }
+  .order { grid-template-columns: minmax(0, 1fr); }
+  .order > div { border-right: 0; border-bottom: 1px solid var(--line); }
+  .browser { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .tree { border-right: 0; border-bottom: 1px solid var(--line); max-height: 260px; }
+  .viewer pre { max-height: 520px; }
+}
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+a.btn { text-decoration: none; display: inline-block; }
+.rail-tools { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.rail-home { font-size: 0.875rem; color: var(--muted); margin-top: 6px; }
+.zip-note { margin: -12px 0 18px; }
+@media (max-width: 900px) {
+  .rail-tools { flex-direction: row; align-items: center; }
+  .rail-tools .dl, .rail-home { display: none; }
+  .rail-tools .btn { white-space: nowrap; padding: 5px 10px; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<aside class="rail" aria-label="Sections">
+  <div class="rail-name">Unified DataOps Release Framework</div>
+  <nav id="nav">
+    <a href="#run">Follow a release</a>
+    <a href="#idea">The idea</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#branching">Branching</a>
+    <a href="#contracts">Contracts and order</a>
+    <a href="#governance">Gates and secrets</a>
+    <a href="#rollback">Rollback</a>
+    <a href="#code">Read the code</a>
+    <a href="#coverage">Role coverage</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#status">Verification status</a>
+  </nav>
+  <div class="legend" aria-label="Colour key">
+    <span><i class="swatch snowflake"></i>Snowflake</span>
+    <span><i class="swatch adf"></i>Azure Data Factory</span>
+    <span><i class="swatch powerbi"></i>Power BI</span>
+  </div>
+  <div class="rail-tools">
+    <a class="btn dl" href="unified-dataops-framework.zip" download>Download .zip</a>
+    <button class="btn" id="theme" type="button">Dark theme</button>
+    <a class="rail-home" href="/">baharathbathula.com</a>
+  </div>
+</aside>
+
+<main>
+
+<!-- ============================ HERO + RUN ============================ -->
+<section class="hero" id="run">
+  <h1>One release path for Snowflake, Data Factory and Power BI</h1>
+  <p class="lede">A change to any of the three platforms, or to all three at once, goes through one pull request, becomes one build artifact, and is promoted through DEV, TEST and PROD in dependency order by Azure DevOps YAML pipelines. Follow a release below, then read every file behind it.</p>
+  <p class="byline">Reference implementation by <strong>Baharath Bathula</strong>. The workload is a fictional retailer, Kestrel Retail. No employer's system or data is involved. Checked offline with 91 unit tests, SQL lint and schema validation; not yet run against live tenants. See <a href="#status">verification status</a>.</p>
+  <p class="actions">
+    <a class="btn primary" href="unified-dataops-framework.zip" download>Download the repository (.zip, 205 KB)</a>
+    <a class="btn" href="#code">Browse the files on this page</a>
+  </p>
+
+  <div class="run">
+    <div class="tabs" role="tablist" aria-label="Scenario" id="tabs"></div>
+    <div class="run-body">
+      <div>
+        <div class="board-wrap"><div class="board" id="board"></div></div>
+        <div class="keyrow" aria-label="Key">
+          <span><i class="done"></i>deployed or passed</span>
+          <span><i class="validate"></i>unchanged, re-verified</span>
+          <span><i class="skip"></i>not needed</span>
+          <span><i class="wait"></i>waiting for approval</span>
+          <span><i class="fail"></i>failed</span>
+        </div>
+      </div>
+      <div class="run-side">
+        <div class="controls">
+          <button class="btn" id="back">Back</button>
+          <button class="btn primary" id="next">Next step</button>
+          <button class="btn" id="replay">Replay from the start</button>
+          <span class="step-count" id="count"></span>
+        </div>
+        <ol class="log" id="log" aria-live="polite"></ol>
+      </div>
+    </div>
+    <p class="note">This board replays what the pipeline YAML and tools do, step by step. The plans and check results are real output from the tools in this repository; release numbers and database names are examples. It is not connected to a live Azure DevOps organisation.</p>
+  </div>
+</section>
+
+<!-- ============================ IDEA ============================ -->
+<section id="idea">
+  <h2>The idea</h2>
+  <div class="split">
+    <p class="rule">A change reaches an environment only by being merged to main and promoted by the release pipeline.</p>
+    <div class="facts">
+      <div><h3>One repository</h3><p>SQL migrations, factory JSON and the Power BI project sit in one commit, so one pull request shows a whole feature and one script can check that the three still fit together.</p></div>
+      <div><h3>Build once</h3><p>The build publishes one package. DEV, TEST and PROD receive the same bytes. Only reviewed configuration files differ.</p></div>
+      <div><h3>Plan, then apply</h3><p>Before each deployment the pipeline works out what will change in that environment and dry-runs the migrations. Approvers approve a list, not a commit title.</p></div>
+      <div><h3>Deploy what changed</h3><p>A report-only change deploys Power BI alone. A view change deploys Snowflake and re-verifies what depends on it.</p></div>
+      <div><h3>One writer per platform</h3><p>In TEST and PROD only pipeline identities can change anything. A nightly check reports changes made any other way.</p></div>
+      <div><h3>A recorded way back</h3><p>Every release is tagged in Git, logged in Snowflake and kept as an artifact that the rollback pipeline can redeploy.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ARCHITECTURE ============================ -->
+<section id="architecture">
+  <h2>Architecture</h2>
+  <p class="lede">Everything left of the build is about deciding whether a change may merge. Everything right of it moves one package through three environments, each deployed in the same order.</p>
+  <figure>
+    <div class="diagram">
+      <svg viewBox="0 0 1040 420" role="img" aria-label="A feature branch goes through a pull request to main, is built once into a release package, and that package is deployed to DEV, then TEST, then PROD. In each environment Snowflake deploys first, then Data Factory, then Power BI, then a verification of all three. Each environment reads its secrets from its own Key Vault at run time.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+        </defs>
+        <!-- top row -->
+        <rect class="f-surface" x="20" y="34" width="150" height="56" rx="8"/>
+        <text class="t-b" x="95" y="58" text-anchor="middle">Feature branch</text>
+        <text class="t-m" x="95" y="76" text-anchor="middle">days, not weeks</text>
+
+        <rect class="f-surface" x="225" y="34" width="180" height="56" rx="8"/>
+        <text class="t-b" x="315" y="58" text-anchor="middle">Pull request</text>
+        <text class="t-m" x="315" y="76" text-anchor="middle">required validation</text>
+
+        <rect class="f-surface" x="460" y="34" width="110" height="56" rx="8"/>
+        <text class="t-b" x="515" y="58" text-anchor="middle">main</text>
+        <text class="t-m" x="515" y="76" text-anchor="middle">always releasable</text>
+
+        <rect class="f-surface" x="625" y="34" width="170" height="56" rx="8"/>
+        <text class="t-b" x="710" y="58" text-anchor="middle">Build once</text>
+        <text class="t-m" x="710" y="76" text-anchor="middle">package + manifest</text>
+
+        <rect class="f-none" x="850" y="34" width="170" height="56" rx="8" stroke-dasharray="5 4"/>
+        <text class="t-b" x="935" y="58" text-anchor="middle">Key Vault</text>
+        <text class="t-m" x="935" y="76" text-anchor="middle">one per environment</text>
+
+        <line class="s-ink" x1="170" y1="62" x2="223" y2="62" marker-end="url(#ah)"/>
+        <line class="s-ink" x1="405" y1="62" x2="458" y2="62" marker-end="url(#ah)"/>
+        <line class="s-ink" x1="570" y1="62" x2="623" y2="62" marker-end="url(#ah)"/>
+        <text class="t-m" x="432" y="52" text-anchor="middle">squash</text>
+        <text class="t-m" x="315" y="108" text-anchor="middle">lint, clone deploy, contract check</text>
+
+        <!-- artifact bus -->
+        <polyline class="s-ink" points="710,90 710,140 160,140 160,176" marker-end="url(#ah)"/>
+        <text class="t-code" x="430" y="133" text-anchor="middle">release-package</text>
+
+        <!-- vault bus -->
+        <polyline class="s-ink" points="935,90 935,158" stroke-dasharray="5 4"/>
+        <line class="s-ink" x1="300" y1="158" x2="935" y2="158" stroke-dasharray="5 4"/>
+        <line class="s-ink" x1="300" y1="158" x2="300" y2="176" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+        <line class="s-ink" x1="590" y1="158" x2="590" y2="176" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+        <line class="s-ink" x1="880" y1="158" x2="880" y2="176" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+        <text class="t-m" x="760" y="151" text-anchor="middle">secrets read at run time</text>
+
+        <!-- environments -->
+        <g>
+          <rect class="f-none" x="110" y="178" width="250" height="226" rx="10"/>
+          <text class="t-b" x="126" y="202">DEV</text><text class="t-m" x="344" y="202" text-anchor="end">every merge</text>
+          <rect class="f-snow" x="126" y="214" width="218" height="38" rx="6"/><text class="t" x="138" y="238">1  Snowflake</text><text class="t-m" x="334" y="238" text-anchor="end">schemachange</text>
+          <rect class="f-adf" x="126" y="260" width="218" height="38" rx="6"/><text class="t" x="138" y="284">2  Data Factory</text><text class="t-m" x="334" y="284" text-anchor="end">ARM template</text>
+          <rect class="f-pbi" x="126" y="306" width="218" height="38" rx="6"/><text class="t" x="138" y="330">3  Power BI</text><text class="t-m" x="334" y="330" text-anchor="end">fabric-cicd</text>
+          <rect class="f-surface" x="126" y="352" width="218" height="38" rx="6"/><text class="t" x="138" y="376">4  Verify together</text>
+        </g>
+        <g>
+          <rect class="f-none" x="400" y="178" width="250" height="226" rx="10"/>
+          <text class="t-b" x="416" y="202">TEST</text><text class="t-m" x="634" y="202" text-anchor="end">after DEV verifies</text>
+          <rect class="f-snow" x="416" y="214" width="218" height="38" rx="6"/><text class="t" x="428" y="238">1  Snowflake</text><text class="t-m" x="624" y="238" text-anchor="end">clone first</text>
+          <rect class="f-adf" x="416" y="260" width="218" height="38" rx="6"/><text class="t" x="428" y="284">2  Data Factory</text>
+          <rect class="f-pbi" x="416" y="306" width="218" height="38" rx="6"/><text class="t" x="428" y="330">3  Power BI</text>
+          <rect class="f-surface" x="416" y="352" width="218" height="38" rx="6"/><text class="t" x="428" y="376">4  Verify together</text>
+        </g>
+        <g>
+          <rect class="f-none" x="690" y="178" width="250" height="226" rx="10"/>
+          <text class="t-b" x="706" y="202">PROD</text><text class="t-m" x="924" y="202" text-anchor="end">approval + window</text>
+          <rect class="f-snow" x="706" y="214" width="218" height="38" rx="6"/><text class="t" x="718" y="238">1  Snowflake</text><text class="t-m" x="914" y="238" text-anchor="end">clone first</text>
+          <rect class="f-adf" x="706" y="260" width="218" height="38" rx="6"/><text class="t" x="718" y="284">2  Data Factory</text>
+          <rect class="f-pbi" x="706" y="306" width="218" height="38" rx="6"/><text class="t" x="718" y="330">3  Power BI</text>
+          <rect class="f-surface" x="706" y="352" width="218" height="38" rx="6"/><text class="t" x="718" y="376">4  Verify together</text>
+        </g>
+        <line class="s-ink" x1="360" y1="290" x2="398" y2="290" marker-end="url(#ah)"/>
+        <line class="s-ink" x1="650" y1="290" x2="688" y2="290" marker-end="url(#ah)"/>
+      </svg>
+    </div>
+    <figcaption>One package moves left to right. Inside each environment the order is fixed by the dependency map: Power BI reads Snowflake views whose data Data Factory loads, so Snowflake goes first and Power BI last.</figcaption>
+  </figure>
+
+  <h3>Where environment differences live</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Platform</th><th>Environment-specific values</th><th>Applied by</th><th>File</th></tr></thead>
+      <tbody>
+        <tr><td>Pipelines</td><td>Names of resources, workspaces, accounts</td><td>Azure Pipelines variable templates</td><td><button class="file" data-file="azure-pipelines/variables/prod.yml">azure-pipelines/variables/prod.yml</button></td></tr>
+        <tr><td>Snowflake</td><td>Target database, role suffix, release stamp</td><td>schemachange, from stage variables</td><td><button class="file" data-file="snowflake/schemachange-config.yml">snowflake/schemachange-config.yml</button></td></tr>
+        <tr><td>Data Factory</td><td>Vault, storage, Snowflake account, trigger state</td><td>ARM parameter file per environment</td><td><button class="file" data-file="adf/parameters/prod.json">adf/parameters/prod.json</button></td></tr>
+        <tr><td>Power BI</td><td>Database, warehouse, role, connection</td><td>fabric-cicd find and replace, connection binding</td><td><button class="file" data-file="powerbi/workspace/parameter.yml">powerbi/workspace/parameter.yml</button></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================ BRANCHING ============================ -->
+<section id="branching">
+  <h2>Branching and concurrent work</h2>
+  <p class="lede">Trunk-based. Short feature branches merge to main by squash pull request. There is no develop branch and there are no environment branches: environments are promoted to, never merged into. A release branch exists only while production needs a fix that cannot wait for main.</p>
+  <figure>
+    <div class="diagram">
+      <svg viewBox="0 0 1040 250" role="img" aria-label="Main runs left to right. Two feature branches leave main and merge back. Tags mark which commit each environment runs. A release branch is cut from the production tag for a hotfix, deployed, and the fix is cherry-picked back to main.">
+        <defs>
+          <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+        </defs>
+        <!-- main -->
+        <line class="s-ink" x1="50" y1="120" x2="990" y2="120" stroke-width="2.5"/>
+        <text class="t-b" x="50" y="108">main</text>
+        <!-- release branch (above) -->
+        <path class="s-ink" d="M300 120 C 330 120, 330 44, 370 44 L 620 44" stroke-width="2"/>
+        <text class="t-code" x="372" y="30">release/2026.11.20.1</text>
+        <circle class="dot" cx="470" cy="44" r="6"/>
+        <text class="t-m" x="470" y="68" text-anchor="middle">hotfix</text>
+        <text class="t-m" x="628" y="48">deployed through DEV, TEST, PROD</text>
+        <path class="s-ink" d="M476 48 C 560 70, 640 90, 692 114" stroke-dasharray="5 4" marker-end="url(#ah2)"/>
+        <text class="t-m" x="640" y="74" text-anchor="middle">cherry-pick to main</text>
+        <!-- feature 1 (below) -->
+        <path class="s-ink" d="M140 120 C 165 120, 165 186, 195 186 L 245 186 C 275 186, 275 120, 300 120" stroke-width="2"/>
+        <circle class="dot" cx="205" cy="186" r="6"/><circle class="dot" cx="238" cy="186" r="6"/>
+        <text class="t-code" x="140" y="212">feature/4812-sales-channel</text>
+        <!-- feature 2 -->
+        <path class="s-ink" d="M520 120 C 545 120, 545 186, 575 186 L 645 186 C 675 186, 675 120, 700 120" stroke-width="2"/>
+        <circle class="dot" cx="590" cy="186" r="6"/><circle class="dot" cx="630" cy="186" r="6"/>
+        <text class="t-code" x="520" y="212">feature/4830-returns-entity</text>
+        <!-- main commits -->
+        <circle class="dot-main" cx="140" cy="120" r="6"/>
+        <circle class="dot-main" cx="300" cy="120" r="7"/>
+        <circle class="dot-main" cx="520" cy="120" r="6"/>
+        <circle class="dot-main" cx="700" cy="120" r="7"/>
+        <circle class="dot-main" cx="860" cy="120" r="6"/>
+        <!-- tags -->
+        <text class="t-code" x="290" y="106" text-anchor="end">deployed/prod/2026.11.20.1</text>
+        <text class="t-code" x="860" y="146" text-anchor="middle">deployed/test/2026.12.03.2</text>
+        <text class="t-m" x="860" y="162" text-anchor="middle">waiting for PROD approval</text>
+      </svg>
+    </div>
+    <figcaption>The pipeline tags every deployed commit. The next plan for an environment is the difference between its newest tag and the commit being released.</figcaption>
+  </figure>
+
+  <h3>What goes wrong when several people work at once, and what prevents it</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Problem</th><th>Control</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td>Two branches add a Snowflake migration; the older one merges second and is silently skipped</td><td>Timestamp versions, out-of-order execution, duplicate-version check</td><td><div class="files"><button class="file" data-file="snowflake/schemachange-config.yml">schemachange-config.yml</button><button class="file" data-file="tools/check_migrations.py">check_migrations.py</button></div></td></tr>
+        <tr><td>Someone edits a migration that already ran</td><td>Versioned scripts on main are immutable (rule M003)</td><td><button class="file" data-file="tools/check_migrations.py">check_migrations.py</button></td></tr>
+        <tr><td>Two people change the same Power BI model</td><td>TMDL: one text file per table, so Git merges it. Lineage tags kept so a rename is not a delete and add (rule T008)</td><td><div class="files"><button class="file" data-file="powerbi/workspace/KestrelSales.SemanticModel/definition/tables/Sales.tmdl">Sales.tmdl</button><button class="file" data-file="tools/tmdl_lint.py">tmdl_lint.py</button></div></td></tr>
+        <tr><td>Two people change the same report page</td><td>PBIR: one folder per visual. Every file is checked against Microsoft's schema</td><td><button class="file" data-file="tools/validate_pbir.py">validate_pbir.py</button></td></tr>
+        <tr><td>Two people change the same factory pipeline</td><td>Small pipelines, one JSON per resource. The merged result must pass factory validation in the pull request</td><td><button class="file" data-file="azure-pipelines/templates/steps/adf-build.yml">adf-build.yml</button></td></tr>
+        <tr><td>Whole-file diffs from line endings or diagram layout</td><td>One line-ending rule; layout files resolve to ours</td><td><button class="file" data-file=".gitattributes">.gitattributes</button></td></tr>
+        <tr><td>A change on one platform breaks another</td><td>Cross-platform contract check on every pull request</td><td><button class="file" data-file="tools/validate_contracts.py">validate_contracts.py</button></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Branch policies on main and release branches: two reviewers, required reviewers by path, required validation build, linked work item, resolved comments, squash only. <button class="file" data-file="scripts/bootstrap/02-azure-devops.sh">scripts/bootstrap/02-azure-devops.sh</button> <button class="file" data-file="docs/02-branching-and-merging.md">docs/02-branching-and-merging.md</button></p>
+</section>
+
+<!-- ============================ CONTRACTS ============================ -->
+<section id="contracts">
+  <h2>Contracts and deployment order</h2>
+  <p class="lede">Rename a column in a Snowflake view and every platform's own validation still passes: the SQL is valid, the factory JSON is valid, the model is valid. The failure appears at the next refresh. This check finds it in the pull request, without connecting to anything.</p>
+
+  <div class="tabs" role="tablist" aria-label="Edit to try" id="break-tabs"></div>
+  <div class="breaker">
+    <div class="pane"><h3 id="break-title">The edit</h3><pre id="break-diff"></pre></div>
+    <div class="pane"><h3>What the pull request reports</h3><pre class="wrap" id="break-out"></pre></div>
+  </div>
+  <p class="note">Output captured from running <button class="file" data-file="tools/validate_contracts.py">tools/validate_contracts.py</button> and <button class="file" data-file="tools/check_migrations.py">tools/check_migrations.py</button> on a copy of the repository with that one edit. The same cases are unit tests in <button class="file" data-file="tools/tests/test_validate_contracts.py">test_validate_contracts.py</button>.</p>
+
+  <h3>Order is derived, per environment</h3>
+  <div class="prose">
+    <p>A dependency map says which platform depends on which. The planner sorts it, compares the commit with what the environment runs today, and gives each platform one action. These rows are the planner's actual output for five kinds of change.</p>
+  </div>
+  <div class="tbl-wrap" style="margin-top:14px">
+    <table>
+      <thead><tr><th>Change</th><th>1 Snowflake</th><th>2 Data Factory</th><th>3 Power BI</th></tr></thead>
+      <tbody id="plan-rows"></tbody>
+    </table>
+  </div>
+  <p class="note"><button class="file" data-file="release/dependencies.yml">release/dependencies.yml</button> <button class="file" data-file="tools/release_planner.py">tools/release_planner.py</button></p>
+
+  <h3>Breaking changes take three releases</h3>
+  <div class="prose">
+    <p>There is no transaction across three platforms, and a stage can fail between jobs. So every Snowflake change must keep the previous release of Data Factory and Power BI working. Then Snowflake can always go first, a failure part-way leaves a working system, and either consumer can be rolled back alone.</p>
+  </div>
+  <div class="tbl-wrap" style="margin-top:14px">
+    <table>
+      <thead><tr><th>Release</th><th>Snowflake</th><th>Power BI</th><th>State afterwards</th></tr></thead>
+      <tbody>
+        <tr><td>1 Expand</td><td>View exposes both the old and the new column</td><td>No change</td><td>Old consumers still work</td></tr>
+        <tr><td>2 Migrate</td><td>No change</td><td>Model reads the new column</td><td>Nobody uses the old column</td></tr>
+        <tr><td>3 Contract</td><td>View drops the old column, with an explicit approval marker</td><td>No change</td><td>Clean. The check fails this release if release 2 has not shipped</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note"><button class="file" data-file="docs/04-deployment-sequencing.md">docs/04-deployment-sequencing.md</button></p>
+</section>
+
+<!-- ============================ GOVERNANCE ============================ -->
+<section id="governance">
+  <h2>Gates and secrets</h2>
+  <p class="lede">Approvals and checks are attached to the protected resources, not written in a team's pipeline file. The last column is the one that matters.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Control</th><th>Enforced by</th><th>Removable by editing a team's YAML?</th></tr></thead>
+      <tbody>
+        <tr><td>No direct pushes; two reviewers; owners by path; linked work item</td><td>Branch policies</td><td class="ok">No</td></tr>
+        <tr><td>All validation green before merge</td><td>Required build validation policy</td><td class="ok">No</td></tr>
+        <tr><td>Stages, order and verification of a release</td><td>Team pipelines extend one governed template; TEST and PROD carry a Required template check</td><td class="ok">No</td></tr>
+        <tr><td>Production approval by two people who did not request the run</td><td>Approval check on the PROD environment</td><td class="ok">No</td></tr>
+        <tr><td>Change window</td><td>Business-hours check on the PROD environment</td><td class="ok">No</td></tr>
+        <tr><td>One deployment at a time per environment</td><td>Exclusive lock check</td><td class="ok">No</td></tr>
+        <tr><td>Only main and release branches reach PROD</td><td>Branch control on the PROD environment and service connection</td><td class="ok">No</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note"><button class="file" data-file="azure-pipelines/templates/governed-release.yml">governed-release.yml</button> <button class="file" data-file="azure-pipelines/release.yml">release.yml</button> <button class="file" data-file="docs/03-release-governance.md">docs/03-release-governance.md</button></p>
+
+  <div class="cols" style="margin-top:36px">
+    <div>
+      <h3 style="margin-top:0">Secrets</h3>
+      <ul>
+        <li>Azure DevOps signs in to Azure by workload identity federation. No client secret exists.</li>
+        <li>Snowflake service users authenticate by key pair. Private keys live in one Key Vault per environment and are read at run time.</li>
+        <li>The deploy key is written to the agent with owner-only permissions and removed by a step that always runs.</li>
+        <li>The Data Factory linked service names a vault secret; the value never appears in the ARM template.</li>
+        <li>Free-text run parameters reach scripts as environment variables, never as script text.</li>
+      </ul>
+      <p class="note"><button class="file" data-file="azure-pipelines/templates/steps/snowflake-connect.yml">snowflake-connect.yml</button> <button class="file" data-file="adf/linkedService/LS_Snowflake.json">LS_Snowflake.json</button> <button class="file" data-file="docs/06-security-and-secrets.md">docs/06-security-and-secrets.md</button></p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Traceability</h3>
+      <ul>
+        <li>The release version is the run number, for example 2026.12.03.2, and never changes as the release is promoted.</li>
+        <li>Git: an annotated tag per environment per release, holding the run ID.</li>
+        <li>Artifact: a manifest with the commit and a hash of every file.</li>
+        <li>Snowflake: a release log table and the migration history table.</li>
+        <li>Azure: the ARM deployment is named after the release.</li>
+      </ul>
+      <p class="note"><button class="file" data-file="snowflake/migrations/always/A__020_record_release.sql">A__020_record_release.sql</button> <button class="file" data-file="azure-pipelines/templates/jobs/build-package.yml">build-package.yml</button> <button class="file" data-file="azure-pipelines/templates/jobs/verify-release.yml">verify-release.yml</button></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ROLLBACK ============================ -->
+<section id="rollback">
+  <h2>Rollback and recovery</h2>
+  <p class="lede">Fixing forward through the normal pipeline is the default. When that is not quick or obvious, the rollback pipeline redeploys the package of an earlier release, in reverse order: whoever consumes goes back first.</p>
+  <div class="order">
+    <div class="lane-powerbi"><b>Power BI</b><p>The old model and report are published. They stop using anything new.</p></div>
+    <div class="lane-adf"><b>Data Factory</b><p>The old ARM template is deployed. Newer resources are removed.</p></div>
+    <div class="lane-snowflake"><b>Snowflake</b><p>Old views and procedures are re-applied. Undo scripts run only if listed.</p></div>
+    <div><b>Verify</b><p>Structure tests, model refresh and a query against the result.</p></div>
+  </div>
+  <div class="cols" style="margin-top:28px">
+    <div>
+      <h3 style="margin-top:0">Built into every deployment</h3>
+      <ul>
+        <li>TEST and PROD take a zero-copy clone of the database seconds before migrations run. It is the restore point and costs nothing until data diverges.</li>
+        <li>Running triggers are recorded before the factory deployment and restarted if it fails part-way.</li>
+        <li>A model that cannot be bound to its connection fails the deployment, not tomorrow's refresh.</li>
+        <li>A data-quality procedure fails the load before Power BI refreshes on bad data.</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Enforced at review time</h3>
+      <ul>
+        <li>Every versioned migration has an undo script or states why it has none.</li>
+        <li>Destructive statements need an explicit approval marker.</li>
+        <li>Tables and schemas are created so that a re-run after a partial failure is safe.</li>
+      </ul>
+      <p class="note"><button class="file" data-file="azure-pipelines/rollback.yml">rollback.yml</button> <button class="file" data-file="snowflake/scripts/snowflake_ops.py">snowflake_ops.py</button> <button class="file" data-file="adf/scripts/AdfTriggerSnapshot.ps1">AdfTriggerSnapshot.ps1</button> <button class="file" data-file="docs/05-rollback-and-recovery.md">docs/05-rollback-and-recovery.md</button></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ CODE ============================ -->
+<section id="code">
+  <h2>Read the code</h2>
+  <p class="lede">Every file in the repository, as committed. Eight good places to start:</p>
+  <p class="note zip-note">To open it in your own editor, <a href="unified-dataops-framework.zip" download>download the whole repository as a zip</a>.</p>
+  <div class="starts" id="starts"></div>
+  <div class="browser">
+    <div class="tree">
+      <input id="filter" type="search" placeholder="Filter files by name" aria-label="Filter files by name">
+      <div class="tree-list" id="tree"></div>
+    </div>
+    <div class="viewer">
+      <div class="viewer-head">
+        <span class="path" id="v-path">Loading files</span>
+        <span class="meta" id="v-meta"></span>
+        <button class="btn" id="copy">Copy</button>
+      </div>
+      <pre id="v-code" tabindex="0"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ COVERAGE ============================ -->
+<section id="coverage">
+  <h2>Role coverage</h2>
+  <p class="lede">Each line of the Senior DataOps / CI/CD Architect role description, and where this project addresses it. Select a file to open it above.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>The role asks for</th><th>How this project addresses it</th><th>Where to look</th></tr></thead>
+      <tbody id="coverage-rows"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================ DECISIONS ============================ -->
+<section id="decisions">
+  <h2>Decisions and the reasons for them</h2>
+  <p class="lede">The choices most likely to be questioned. Each has a decision record in the repository with the alternatives that were considered.</p>
+  <div class="qa" id="qa"></div>
+</section>
+
+<!-- ============================ STATUS ============================ -->
+<section id="status">
+  <h2>Verification status</h2>
+  <p class="lede">This is a reference implementation, built and checked offline. It has not yet been deployed to live Snowflake, Azure or Power BI tenants. A first live run should be expected to surface small corrections in the lower rows.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Part</th><th>Checked how</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>Release tooling: planner, contract check, guard rails, clone and refresh scripts</td><td>Unit tests, including deliberate contract breaks, rule violations and failed refreshes</td><td class="ok" id="st-tests">91 passed</td></tr>
+        <tr><td>Snowflake migrations and tests</td><td>sqlfluff (Snowflake dialect); schemachange 4.4.0 discovery and rendering with pipeline variables; the Snowflake driver's statement splitter</td><td class="ok">Clean; 10 scripts found. Not executed in Snowflake</td></tr>
+        <tr><td>Snowflake bootstrap and drift SQL</td><td>Rendered with the Snowflake CLI 3.34 template engine</td><td class="ok">Renders. Not executed</td></tr>
+        <tr><td>Power BI report and project files</td><td>Validated against Microsoft's published JSON schemas</td><td class="ok">20 files, 0 problems. Not opened in Desktop</td></tr>
+        <tr><td>Power BI semantic model</td><td>Convention lint; layout follows Microsoft's samples</td><td>Passes lint. Not loaded by Desktop or Analysis Services</td></tr>
+        <tr><td>Power BI parameter file</td><td>fabric-cicd 1.5.0's own validator, for DEV, TEST and PROD</td><td class="ok">Valid</td></tr>
+        <tr><td>Pipeline YAML</td><td>yamllint and parsing; expressions reviewed by reading</td><td>Lint clean. Not run in Azure DevOps</td></tr>
+        <tr><td>Data Factory JSON</td><td>Valid JSON in Microsoft's documented shapes</td><td>Microsoft's validator needs a host the build sandbox could not reach, so Validate all has not been run</td></tr>
+        <tr><td>Data Factory ARM parameter names</td><td>Assumed from the documented naming pattern</td><td>The build's parameter check lists any name that differs from the generated template</td></tr>
+        <tr><td>PowerShell scripts</td><td>Read through</td><td>Not executed</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">To stand it up on trial accounts: <button class="file" data-file="docs/08-demo-setup.md">docs/08-demo-setup.md</button>. Two files are Microsoft's, used unmodified under the MIT licence: <button class="file" data-file="adf/scripts/vendor/README.md">adf/scripts/vendor/README.md</button>.</p>
+</section>
+
+</main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/powershell.min.js"></script>
+<script>
+"use strict";
+const EVIDENCE = {"contracts_ok":{"objects":19,"schemas":5,"references":11,"columns":30,"findings":[]},"contracts_rename":{"objects":19,"schemas":5,"references":11,"columns":30,"findings":[{"rule":"C002","path":"powerbi/workspace/KestrelSales.SemanticModel/definition/tables/Sales.tmdl","message":"Power BI table 'Sales', column 'Net Amount' maps to PRESENTATION.FCT_SALES.NET_AMOUNT, which that view does not expose (defined in R__030_presentation_views.sql)."}]},"contracts_proc":{"objects":19,"schemas":5,"references":11,"columns":30,"findings":[{"rule":"C001","path":"adf/pipeline/PL_Ingest_Sales_Master.json","message":"ADF pipeline PL_Ingest_Sales_Master references MART.SP_LOAD_SALES_MART, which no migration creates."}]},"migration_drop":[{"rule":"M004","path":"snowflake/migrations/versioned/V20261201120000__drop_segment.sql","message":"Destructive statement (DROP) needs '-- dataops:destructive-approved: <work item and reason>'. Prefer expand/contract: ship the consumers' change first, remove in a later release."},{"rule":"M005","path":"snowflake/migrations/versioned/V20261201120000__drop_segment.sql","message":"No undo script snowflake/rollback/U20261201120000__*.sql and no '-- dataops:no-undo: <reason>' marker."}],"migration_ok":0,"plans":{"feature":{"environment":"prod","base":"deployed/prod/2026.11.20.1","head":"86cb91c086cb91c086cb91c086cb91c086cb91c0","reason":"7 file(s) changed since deployed/prod/2026.11.20.1.","steps":[{"component":"snowflake","displayName":"Snowflake","action":"deploy","dependsOn":[],"changedFiles":["snowflake/migrations/versioned/V20261124110500__add_sales_channel.sql","snowflake/migrations/repeatable/R__010_staging_views.sql","snowflake/migrations/repeatable/R__020_load_procedures.sql","snowflake/migrations/repeatable/R__030_presentation_views.sql"]},{"component":"adf","displayName":"Azure Data Factory","action":"validate","dependsOn":["snowflake"],"changedFiles":[]},{"component":"powerbi","displayName":"Power BI","action":"deploy","dependsOn":["snowflake","adf"],"changedFiles":["powerbi/workspace/KestrelSales.SemanticModel/definition/tables/Sales.tmdl","powerbi/workspace/KestrelSalesOverview.Report/definition/pages/executive_overview/visuals/net_sales_by_channel/visual.json"]}]},"report":{"environment":"prod","base":"deployed/prod/2026.11.20.1","head":"86cb91c086cb91c086cb91c086cb91c086cb91c0","reason":"1 file(s) changed since deployed/prod/2026.11.20.1.","steps":[{"component":"snowflake","displayName":"Snowflake","action":"skip","dependsOn":[],"changedFiles":[]},{"component":"adf","displayName":"Azure Data Factory","action":"skip","dependsOn":["snowflake"],"changedFiles":[]},{"component":"powerbi","displayName":"Power BI","action":"deploy","dependsOn":["snowflake","adf"],"changedFiles":["powerbi/workspace/KestrelSalesOverview.Report/definition/pages/executive_overview/visuals/top_customers/visual.json"]}]},"adf":{"environment":"prod","base":"deployed/prod/2026.11.20.1","head":"86cb91c086cb91c086cb91c086cb91c086cb91c0","reason":"1 file(s) changed since deployed/prod/2026.11.20.1.","steps":[{"component":"snowflake","displayName":"Snowflake","action":"skip","dependsOn":[],"changedFiles":[]},{"component":"adf","displayName":"Azure Data Factory","action":"deploy","dependsOn":["snowflake"],"changedFiles":["adf/pipeline/PL_Ingest_Sales_Master.json"]},{"component":"powerbi","displayName":"Power BI","action":"validate","dependsOn":["snowflake","adf"],"changedFiles":[]}]},"view":{"environment":"prod","base":"deployed/prod/2026.11.20.1","head":"86cb91c086cb91c086cb91c086cb91c086cb91c0","reason":"1 file(s) changed since deployed/prod/2026.11.20.1.","steps":[{"component":"snowflake","displayName":"Snowflake","action":"deploy","dependsOn":[],"changedFiles":["snowflake/migrations/repeatable/R__030_presentation_views.sql"]},{"component":"adf","displayName":"Azure Data Factory","action":"validate","dependsOn":["snowflake"],"changedFiles":[]},{"component":"powerbi","displayName":"Power BI","action":"validate","dependsOn":["snowflake","adf"],"changedFiles":[]}]},"first":{"environment":"prod","base":"deployed/prod/none","head":"86cb91c086cb91c086cb91c086cb91c086cb91c0","reason":"No 'deployed/prod/none' tag: first deployment to prod, everything is deployed.","steps":[{"component":"snowflake","displayName":"Snowflake","action":"deploy","dependsOn":[],"changedFiles":[]},{"component":"adf","displayName":"Azure Data Factory","action":"deploy","dependsOn":["snowflake"],"changedFiles":[]},{"component":"powerbi","displayName":"Power BI","action":"deploy","dependsOn":["snowflake","adf"],"changedFiles":[]}]}},"pytest":"91 passed in 2.65s"};
+
+const $ = (selector, root = document) => root.querySelector(selector);
+function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else if (key.startsWith("data-") || key.startsWith("aria-") || key === "role" || key === "id" || key === "type") node.setAttribute(key, value);
+    else node[key] = value;
+  }
+  for (const child of children) if (child != null) node.append(child);
+  return node;
+}
+const baseName = (path) => path.split("/").pop();
+function fileChip(path, label) {
+  return el("button", { class: "file", "data-file": path, text: label || path, title: path });
+}
+const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ======================= release run ======================= */
+const LANES = [
+  { id: "snowflake", name: "Snowflake", tool: "schemachange" },
+  { id: "adf", name: "Data Factory", tool: "ARM template" },
+  { id: "powerbi", name: "Power BI", tool: "fabric-cicd" },
+  { id: "together", name: "All three", tool: "checked together" },
+];
+const STAGES = [
+  { id: "pr", name: "Pull request", sub: "required check" },
+  { id: "build", name: "Build", sub: "one artifact" },
+  { id: "dev", name: "DEV", sub: "automatic" },
+  { id: "test", name: "TEST", sub: "automatic, clone first" },
+  { id: "prod", name: "PROD", sub: "two approvers, change window" },
+];
+const T = "azure-pipelines/templates/";
+const contractMessage = (EVIDENCE.contracts_rename && EVIDENCE.contracts_rename.findings[0])
+  ? "C002 " + EVIDENCE.contracts_rename.findings[0].message : "";
+
+const SCENARIOS = [
+  {
+    id: "feature", name: "A feature across all three platforms", rest: 5,
+    steps: [
+      { title: "Pull request: work item 4812, sales channel",
+        text: "Seven files change, in Snowflake and Power BI. The migrations run against KESTREL_CI_PR1482, a zero-copy clone of DEV made for this pull request and dropped afterwards. The contract check confirms that all 11 object references and 30 column mappings still resolve.",
+        file: "azure-pipelines/pr-validation.yml",
+        set: { "pr.snowflake": ["done", "ran on a clone"], "pr.adf": ["skip", "not touched"], "pr.powerbi": ["done", "model analysed"], "pr.together": ["done", "contracts hold"] } },
+      { title: "Merged to main: build once",
+        text: "The static checks repeat on the merge commit, the factory's ARM template is exported, and everything is packed into release-package with a manifest of file hashes. No later stage reads Git.",
+        file: T + "jobs/build-package.yml",
+        set: { "build.snowflake": ["done", "linted"], "build.adf": ["done", "ARM exported"], "build.powerbi": ["done", "schema valid"], "build.together": ["done", "91 tests, packaged"] } },
+      { title: "DEV: plan",
+        text: "The planner compares the commit with the newest deployed/dev tag. Snowflake and Power BI changed. Data Factory did not, but it depends on Snowflake, so it will be re-verified.",
+        file: "tools/release_planner.py",
+        set: { "dev.snowflake": ["plan", "will deploy"], "dev.adf": ["plan", "will re-verify"], "dev.powerbi": ["plan", "will deploy"], "dev.together": ["plan", "will verify"] } },
+      { title: "DEV: deploy in order, then verify",
+        text: "schemachange applies V20261124110500 and the changed views and procedure. fabric-cicd publishes the model and report. Verification runs the ingestion on sample data, the SQL data tests, a model refresh and a DAX query, then tags the commit deployed/dev/2026.12.03.2.",
+        file: T + "jobs/verify-release.yml",
+        set: { "dev.snowflake": ["done", "deployed"], "dev.adf": ["validate", "re-verified"], "dev.powerbi": ["done", "deployed"], "dev.together": ["done", "verified"] } },
+      { title: "TEST: clone, deploy, verify",
+        text: "The same package with TEST configuration. The Snowflake job first takes a zero-copy clone of KESTREL_TEST as a restore point.",
+        file: T + "jobs/deploy-snowflake.yml",
+        set: { "test.snowflake": ["done", "deployed"], "test.adf": ["validate", "re-verified"], "test.powerbi": ["done", "deployed"], "test.together": ["done", "verified"] } },
+      { title: "PROD: plan ready, waiting for approval",
+        text: "The PROD plan and the migration dry-run are on the run summary. The Deploy stage targets the kestrel-prod environment, which needs two approvers who did not request the run, inside the change window.",
+        file: T + "stages/deploy-environment.yml", gate: true,
+        set: { "prod.snowflake": ["wait", "will deploy"], "prod.adf": ["wait", "will re-verify"], "prod.powerbi": ["wait", "will deploy"], "prod.together": ["wait", "after approval"] } },
+      { title: "Approved: PROD deployed and recorded",
+        text: "Pre-deployment clone, migrations, model and report, refresh and query. The commit is tagged deployed/prod/2026.12.03.2 and the release log table in Snowflake records the version, commit and run.",
+        file: "snowflake/migrations/always/A__020_record_release.sql",
+        set: { "prod.snowflake": ["done", "deployed"], "prod.adf": ["validate", "re-verified"], "prod.powerbi": ["done", "deployed"], "prod.together": ["done", "verified"] } },
+    ],
+  },
+  {
+    id: "report", name: "A report-only change", rest: 4,
+    steps: [
+      { title: "Pull request: one visual changes",
+        text: "The planner sees one file under the Power BI path. Only the Power BI job runs, so the pull request is validated in minutes.",
+        file: "azure-pipelines/pr-validation.yml",
+        set: { "pr.snowflake": ["skip", "not touched"], "pr.adf": ["skip", "not touched"], "pr.powerbi": ["done", "model analysed"], "pr.together": ["done", "contracts hold"] } },
+      { title: "Merged to main: build once",
+        text: "Same build as any other release. The package always holds all three platforms; the plan decides what is deployed.",
+        file: T + "jobs/build-package.yml",
+        set: { "build.snowflake": ["done", "linted"], "build.adf": ["done", "ARM exported"], "build.powerbi": ["done", "schema valid"], "build.together": ["done", "91 tests, packaged"] } },
+      { title: "DEV: only Power BI is deployed",
+        text: "Snowflake and Data Factory are skipped: nothing changed and nothing upstream of them changed. Power BI is published, refreshed and queried.",
+        file: T + "jobs/deploy-powerbi.yml",
+        set: { "dev.snowflake": ["skip", "no change"], "dev.adf": ["skip", "no change"], "dev.powerbi": ["done", "deployed"], "dev.together": ["done", "refreshed, queried"] } },
+      { title: "TEST: the same",
+        text: "No Snowflake job runs, so no clone is taken. The model is refreshed against TEST data.",
+        file: "powerbi/deploy/refresh_semantic_model.py",
+        set: { "test.snowflake": ["skip", "no change"], "test.adf": ["skip", "no change"], "test.powerbi": ["done", "deployed"], "test.together": ["done", "refreshed, queried"] } },
+      { title: "PROD: waiting for approval",
+        text: "The plan shows one component and one file. The gate is the same as for any release.",
+        file: T + "stages/deploy-environment.yml", gate: true,
+        set: { "prod.snowflake": ["skip", "no change"], "prod.adf": ["skip", "no change"], "prod.powerbi": ["wait", "will deploy"], "prod.together": ["wait", "after approval"] } },
+      { title: "Approved: report live in PROD",
+        text: "Published by the pipeline's identity. Nobody published from a laptop.",
+        file: "powerbi/deploy/deploy_powerbi.py",
+        set: { "prod.powerbi": ["done", "deployed"], "prod.together": ["done", "refreshed, queried"] } },
+    ],
+  },
+  {
+    id: "break", name: "A contract break, caught before merge", rest: 1,
+    steps: [
+      { title: "Pull request: a view column is renamed",
+        text: "A developer renames NET_AMOUNT in the presentation view. The SQL is valid and deploys to the clone. The Power BI model is untouched and valid. Only the cross-platform check sees the problem.",
+        verdict: contractMessage,
+        file: "tools/validate_contracts.py",
+        set: { "pr.snowflake": ["done", "ran on a clone"], "pr.adf": ["skip", "not touched"], "pr.powerbi": ["skip", "not touched"], "pr.together": ["fail", "contract broken"] } },
+      { title: "The merge is blocked",
+        text: "Validation is a required branch policy, so the pull request cannot complete. Nothing is built and no environment is touched. The finding is posted as a comment on the pull request.",
+        file: "tools/post_pr_comment.py",
+        set: { "build.together": ["skip", "never starts"], "build.snowflake": ["skip", ""], "build.adf": ["skip", ""], "build.powerbi": ["skip", ""] } },
+      { title: "Fixed the right way: expand",
+        text: "The developer exposes both the old and the new column. The check passes and the pull request can merge. The model moves to the new column in a later release, and the old column is dropped in the one after that.",
+        file: "docs/04-deployment-sequencing.md",
+        set: { "pr.together": ["done", "contracts hold"], "build.together": ["idle", ""], "build.snowflake": ["idle", ""], "build.adf": ["idle", ""], "build.powerbi": ["idle", ""] } },
+    ],
+  },
+  {
+    id: "fail", name: "A deployment that fails in TEST", rest: 4,
+    steps: [
+      { title: "Pull request: a factory pipeline changes",
+        text: "The factory is validated by the same engine as Validate all in the Studio, and the ARM template is exported from the reviewed JSON.",
+        file: T + "steps/adf-build.yml",
+        set: { "pr.snowflake": ["skip", "not touched"], "pr.adf": ["done", "factory validated"], "pr.powerbi": ["skip", "not touched"], "pr.together": ["done", "contracts hold"] } },
+      { title: "Merged to main: build once",
+        text: "The build also checks that every environment's parameter file sets every parameter of the generated template.",
+        file: "tools/check_arm_parameters.py",
+        set: { "build.snowflake": ["done", "linted"], "build.adf": ["done", "ARM exported"], "build.powerbi": ["done", "schema valid"], "build.together": ["done", "91 tests, packaged"] } },
+      { title: "DEV: Data Factory deployed, Power BI re-verified",
+        text: "Triggers that changed are stopped, the template is deployed, removed resources are deleted, triggers are started again. Power BI is downstream, so it is refreshed and queried.",
+        file: T + "jobs/deploy-adf.yml",
+        set: { "dev.snowflake": ["skip", "no change"], "dev.adf": ["done", "deployed"], "dev.powerbi": ["validate", "re-verified"], "dev.together": ["done", "verified"] } },
+      { title: "TEST: the ARM deployment fails",
+        text: "It fails after the pre-deployment step stopped a trigger. The on-failure step restarts every trigger that was running before, from the snapshot taken at the start of the job. TEST keeps running the previous pipelines.",
+        file: "adf/scripts/AdfTriggerSnapshot.ps1",
+        set: { "test.snowflake": ["skip", "no change"], "test.adf": ["fail", "deployment failed"], "test.powerbi": ["skip", "not run"], "test.together": ["skip", "not run"] } },
+      { title: "PROD is never reached",
+        text: "PROD depends on TEST. The exclusive lock holds later releases to TEST until this run is resolved. The runbook: re-run if the cause was transient, otherwise fix forward with a new pull request.",
+        file: "docs/runbooks/failed-deployment.md",
+        set: { "prod.snowflake": ["skip", "not reached"], "prod.adf": ["skip", "not reached"], "prod.powerbi": ["skip", "not reached"], "prod.together": ["skip", "not reached"] } },
+    ],
+  },
+];
+
+const run = { scenario: SCENARIOS[0], index: SCENARIOS[0].rest, timer: null };
+
+function buildBoard() {
+  const board = $("#board");
+  board.replaceChildren();
+  board.append(el("div", { class: "stage-head" }));
+  for (const stage of STAGES) board.append(el("div", { class: "stage-head" }, el("b", { text: stage.name }), el("span", { text: stage.sub })));
+  for (const lane of LANES) {
+    board.append(el("div", { class: "lane-head lane-" + lane.id }, document.createTextNode(lane.name), el("small", { text: lane.tool })));
+    for (const stage of STAGES) {
+      board.append(el("div", { class: "cell lane-" + lane.id }, el("div", { class: "chip", id: "c-" + stage.id + "-" + lane.id, "data-s": "idle" })));
+    }
+  }
+}
+
+function renderRun() {
+  const { scenario, index } = run;
+  const state = {};
+  let latest = {};
+  scenario.steps.slice(0, index + 1).forEach((step, i) => {
+    Object.assign(state, step.set);
+    if (i === index) latest = step.set;
+  });
+  for (const stage of STAGES) for (const lane of LANES) {
+    const key = stage.id + "." + lane.id;
+    const chip = $("#c-" + stage.id + "-" + lane.id);
+    const [status, label] = state[key] || ["idle", ""];
+    chip.dataset.s = status;
+    chip.textContent = label || "";
+    chip.classList.toggle("just", key in latest && !reducedMotion);
+  }
+  const log = $("#log");
+  log.replaceChildren();
+  scenario.steps.slice(0, index + 1).forEach((step) => {
+    const item = el("li", {}, el("b", { text: step.title }), document.createTextNode(step.text));
+    if (step.verdict) item.append(el("span", { class: "verdict", text: step.verdict }));
+    if (step.file) item.append(el("div", {}, fileChip(step.file)));
+    log.append(item);
+  });
+  log.scrollTop = log.scrollHeight;
+
+  const last = scenario.steps.length - 1;
+  const current = scenario.steps[index];
+  $("#back").disabled = index <= 0;
+  $("#next").disabled = index >= last;
+  $("#next").textContent = index >= last ? "End of run" : (current.gate ? "Approve PROD deployment" : "Next step");
+  $("#count").textContent = "Step " + (index + 1) + " of " + (last + 1);
+  document.querySelectorAll("#tabs .tab").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.id === scenario.id)));
+}
+
+function stopReplay() { if (run.timer) { clearInterval(run.timer); run.timer = null; } }
+
+function initRun() {
+  buildBoard();
+  const tabs = $("#tabs");
+  for (const scenario of SCENARIOS) {
+    tabs.append(el("button", { class: "tab", role: "tab", "data-id": scenario.id, text: scenario.name, onclick: () => {
+      stopReplay(); run.scenario = scenario; run.index = scenario.rest; renderRun();
+    } }));
+  }
+  $("#back").addEventListener("click", () => { stopReplay(); run.index = Math.max(0, run.index - 1); renderRun(); });
+  $("#next").addEventListener("click", () => { stopReplay(); run.index = Math.min(run.scenario.steps.length - 1, run.index + 1); renderRun(); });
+  $("#replay").addEventListener("click", () => {
+    stopReplay();
+    run.index = 0; renderRun();
+    if (reducedMotion) return;
+    run.timer = setInterval(() => {
+      if (run.index >= run.scenario.rest) { stopReplay(); return; }
+      run.index += 1; renderRun();
+    }, 1500);
+  });
+  renderRun();
+}
+
+/* ======================= contract breaker ======================= */
+function findingLines(findings) {
+  return findings.map((f) => "FAIL " + f.rule + "  " + f.path + "\n     " + f.message).join("\n\n");
+}
+function summary(result) {
+  return "Snowflake objects after this change: " + result.objects + " in " + result.schemas + " schemas\n" +
+    "Object references checked: " + result.references + "\nColumn mappings checked: " + result.columns;
+}
+const BREAKS = [
+  { id: "ok", name: "As committed", title: "No edit: the repository as it is",
+    diff: [["", "-- snowflake/migrations/repeatable/R__030_presentation_views.sql"], ["", "CREATE OR REPLACE VIEW PRESENTATION.FCT_SALES AS"], ["", "SELECT"], ["", "    ..."], ["", "    NET_AMOUNT,"], ["", "    COST_AMOUNT"], ["", "FROM MART.FCT_SALES;"]],
+    out: () => "Cross-platform contract check: PASSED\n\n" + summary(EVIDENCE.contracts_ok) + "\n\nMigration guard rails: " + EVIDENCE.migration_ok + " problems" },
+  { id: "rename", name: "Rename a view column", title: "The edit: one line in a presentation view",
+    diff: [["", "-- snowflake/migrations/repeatable/R__030_presentation_views.sql"], ["", "CREATE OR REPLACE VIEW PRESENTATION.FCT_SALES AS"], ["", "SELECT"], ["", "    ..."], ["del", "-   NET_AMOUNT,"], ["add", "+   NET_AMOUNT AS NET_SALES_AMOUNT,"], ["", "    COST_AMOUNT"], ["", "FROM MART.FCT_SALES;"]],
+    out: () => "Cross-platform contract check: FAILED (" + EVIDENCE.contracts_rename.findings.length + ")\n\n" + findingLines(EVIDENCE.contracts_rename.findings) + "\n\n" + summary(EVIDENCE.contracts_rename) },
+  { id: "proc", name: "Rename a procedure Data Factory calls", title: "The edit: one name in the load procedures",
+    diff: [["", "-- snowflake/migrations/repeatable/R__020_load_procedures.sql"], ["del", "- CREATE OR REPLACE PROCEDURE MART.SP_LOAD_SALES_MART(LOAD_DATE DATE, ADF_RUN_ID VARCHAR)"], ["add", "+ CREATE OR REPLACE PROCEDURE MART.SP_BUILD_SALES_MART(LOAD_DATE DATE, ADF_RUN_ID VARCHAR)"], ["", "  RETURNS VARCHAR"], ["", "  LANGUAGE SQL"], ["", "  ..."]],
+    out: () => "Cross-platform contract check: FAILED (" + EVIDENCE.contracts_proc.findings.length + ")\n\n" + findingLines(EVIDENCE.contracts_proc.findings) + "\n\n" + summary(EVIDENCE.contracts_proc) },
+  { id: "drop", name: "Drop a column in a new migration", title: "The edit: a new versioned migration",
+    diff: [["", "-- snowflake/migrations/versioned/V20261201120000__drop_segment.sql  (new file)"], ["add", "+ ALTER TABLE MART.DIM_CUSTOMER DROP COLUMN SEGMENT;"]],
+    out: () => "Migration guard rails: FAILED (" + EVIDENCE.migration_drop.length + ")\n\n" + findingLines(EVIDENCE.migration_drop) },
+];
+function showBreak(item) {
+  $("#break-title").textContent = item.title;
+  const diff = $("#break-diff");
+  diff.replaceChildren();
+  item.diff.forEach(([kind, text]) => diff.append(el("span", { class: kind, text: text + "\n" })));
+  $("#break-out").textContent = item.out();
+  document.querySelectorAll("#break-tabs .tab").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.id === item.id)));
+}
+function initBreaker() {
+  const tabs = $("#break-tabs");
+  for (const item of BREAKS) tabs.append(el("button", { class: "tab", role: "tab", "data-id": item.id, text: item.name, onclick: () => showBreak(item) }));
+  showBreak(BREAKS[1]);
+}
+
+/* ======================= planner table ======================= */
+const PLAN_LABELS = [
+  ["feature", "Sales channel feature: migration, views, model, report"],
+  ["report", "One report visual"],
+  ["adf", "One Data Factory pipeline"],
+  ["view", "A presentation view"],
+  ["first", "First deployment to an environment"],
+];
+const ACTION_TEXT = { deploy: "deploy", validate: "re-verify", skip: "skip" };
+function initPlans() {
+  const body = $("#plan-rows");
+  for (const [key, label] of PLAN_LABELS) {
+    const plan = EVIDENCE.plans && EVIDENCE.plans[key];
+    if (!plan) continue;
+    const row = el("tr", {}, el("td", { text: label }));
+    for (const step of plan.steps) {
+      row.append(el("td", {}, el("span", { class: "act " + step.action + " lane-" + step.component, text: ACTION_TEXT[step.action] })));
+    }
+    body.append(row);
+  }
+}
+
+/* ======================= coverage ======================= */
+const A = "azure-pipelines/", D = "docs/";
+const COVERAGE = [
+  ["Key responsibilities"],
+  ["Design and implement a unified DataOps and CI/CD architecture across Snowflake, Azure Data Factory and Power BI",
+   "One repository, one release pipeline and one build artifact. Three deployment jobs run in an order derived from a dependency map.",
+   [D + "01-architecture.md", A + "templates/governed-release.yml", "release/dependencies.yml"]],
+  ["Evaluate existing source-control, development, branching, merging and deployment practices and recommend an enterprise-wide release management strategy",
+   "An assessment scorecard for the first two weeks, decision records that compare the options, and a phased rollout plan.",
+   [D + "07-assessment-and-adoption.md", D + "adr/0001-branching-model.md", D + "03-release-governance.md"]],
+  ["Design, develop and implement multi-stage Azure DevOps YAML pipelines to automate build, validation, testing and deployment",
+   "Four pipelines: pull-request validation, release (Build, then Plan and Deploy for each environment), rollback and nightly drift detection.",
+   [A + "release.yml", A + "pr-validation.yml", A + "rollback.yml", A + "drift-detection.yml"]],
+  ["Establish standardised Git repository structures, branching strategies, merging methodologies, pull request processes and branch policies across multiple development teams",
+   "A fixed repository layout, a trunk-based model with squash merges, a documented pull request process, and a script that creates the branch policies.",
+   [D + "02-branching-and-merging.md", "scripts/bootstrap/02-azure-devops.sh", ".gitattributes"]],
+  ["Develop automated deployment processes for Snowflake database objects, Azure Data Factory artifacts and Power BI reports and semantic models",
+   "One job template per platform: schemachange for Snowflake, an exported ARM template for the factory, fabric-cicd for the model and report.",
+   [A + "templates/jobs/deploy-snowflake.yml", A + "templates/jobs/deploy-adf.yml", A + "templates/jobs/deploy-powerbi.yml", "powerbi/deploy/deploy_powerbi.py"]],
+  ["Establish Power BI source-control and deployment strategies leveraging Power BI Projects (PBIP) and Git integration",
+   "The model is stored as TMDL and the report as PBIR. Shared workspaces are deployed by the pipeline; Fabric Git integration is used for a developer's private workspace.",
+   [D + "adr/0004-power-bi-deployment-path.md", "powerbi/workspace/parameter.yml", "powerbi/workspace/KestrelSales.SemanticModel/definition/tables/Sales.tmdl"]],
+  ["Address challenges associated with concurrent development, merge conflicts, artifact validation and coordinated releases",
+   "Each known conflict has a named control: timestamped out-of-order migrations, immutable released scripts, lineage tags, schema validation of report files, and the contract check.",
+   [D + "02-branching-and-merging.md", "tools/check_migrations.py", "tools/validate_pbir.py", "tools/tmdl_lint.py"]],
+  ["Design reusable pipeline templates and environment-specific configurations to support consistent deployments across development, test and production",
+   "An extends template, a stage template used three times, job and step templates, and one reviewed configuration file per platform per environment.",
+   [A + "templates/stages/deploy-environment.yml", A + "templates/steps/snowflake-connect.yml", A + "variables/prod.yml", "adf/parameters/prod.json"]],
+  ["Establish deployment sequencing and dependency management across Snowflake, Azure Data Factory and Power BI",
+   "A dependency map, a planner that decides deploy, re-verify or skip per environment, a contract check, and the expand and contract rule for breaking changes.",
+   ["release/dependencies.yml", "tools/release_planner.py", "tools/validate_contracts.py", D + "04-deployment-sequencing.md"]],
+  ["Implement appropriate approval gates, service connections, permissions, secrets management and deployment controls",
+   "Checks on environments and service connections, federated service connections, one Key Vault per environment, and least-privilege roles in Snowflake.",
+   [D + "03-release-governance.md", D + "06-security-and-secrets.md", "snowflake/bootstrap/01_roles_warehouses_database.sql", "scripts/bootstrap/01-azure-resources.sh"]],
+  ["Develop strategies for deployment validation, error handling, rollback and recovery",
+   "Four validation layers, trigger restore on failure, a rollback pipeline that redeploys an earlier package in reverse order, and recovery from a pre-deployment clone or Time Travel.",
+   [D + "05-rollback-and-recovery.md", A + "rollback.yml", "adf/scripts/AdfTriggerSnapshot.ps1", "snowflake/scripts/snowflake_ops.py"]],
+  ["Establish release governance, version control, traceability and documentation standards",
+   "One version number carried through Git tags, the artifact manifest, a Snowflake release log and the ARM deployment name. Standards for decision records and runbooks.",
+   [D + "03-release-governance.md", "snowflake/migrations/always/A__020_record_release.sql", A + "templates/jobs/build-package.yml"]],
+  ["Collaborate with data engineers, BI developers, architects and other technical stakeholders to implement and promote standardised DataOps practices",
+   "Required reviewers by path keep each discipline's ownership inside one release. The pipeline posts an impact summary on every pull request. An onboarding checklist for each team.",
+   [D + "07-assessment-and-adoption.md", "tools/post_pr_comment.py"]],
+  ["Provide technical leadership, knowledge transfer and guidance to development teams throughout the implementation",
+   "A knowledge-transfer plan with a recorded walkthrough, a hands-on lab, office hours and pairing on first releases, plus runbooks written for whoever is on call.",
+   [D + "07-assessment-and-adoption.md", D + "runbooks/hotfix.md", D + "runbooks/failed-deployment.md", D + "08-demo-setup.md"]],
+
+  ["Required qualifications"],
+  ["Hands-on experience designing and implementing enterprise CI/CD architectures for data and analytics platforms",
+   "The whole project: the architecture, the reasons for it, and the code that implements it.", [D + "01-architecture.md", "README.md"]],
+  ["Azure DevOps, including Azure Repos and Azure Pipelines",
+   "Pipelines, templates, environments, checks, branch policies and the pull request comment through the Azure Repos API.", [A + "release.yml", "scripts/bootstrap/02-azure-devops.sh", "tools/post_pr_comment.py"]],
+  ["Personally developing and implementing multi-stage YAML pipelines",
+   "Stage, job and step templates with deployment jobs, cross-stage output variables, conditions that tolerate skipped jobs, and compile-time loops over environments.",
+   [A + "templates/stages/deploy-environment.yml", A + "templates/jobs/verify-release.yml", A + "templates/governed-release.yml"]],
+  ["Git source control, including repository design, branching strategies, merging, pull requests and conflict resolution",
+   "Repository layout, the branching model, the conflict table and a step-by-step procedure for resolving a TMDL or PBIR conflict.", [D + "02-branching-and-merging.md", ".gitattributes"]],
+  ["Automated deployment processes across multiple environments and technology platforms",
+   "One artifact promoted through three environments on three platforms, with per-environment plans.", [A + "templates/jobs/build-package.yml", "tools/release_planner.py"]],
+  ["Snowflake source control and database deployment automation",
+   "Versioned, repeatable and always scripts; a role model in which the pipeline owns every object; pull requests tested on a zero-copy clone.",
+   ["snowflake/schemachange-config.yml", "snowflake/migrations/repeatable/R__020_load_procedures.sql", "snowflake/migrations/always/A__010_grants.sql"]],
+  ["Azure Data Factory source control, CI/CD and automated deployments",
+   "Factory resources as JSON, validation and ARM export in the build instead of the Publish button, parameter files per environment, managed trigger stop and start.",
+   [A + "templates/steps/adf-build.yml", "adf/arm-template-parameters-definition.json", "adf/pipeline/PL_Ingest_Sales_Master.json"]],
+  ["Power BI source control, Git integration and deployment automation",
+   "A PBIP project in Git, published and bound to its connection by the pipeline, then refreshed and queried.", ["powerbi/deploy/deploy_powerbi.py", "powerbi/deploy/refresh_semantic_model.py"]],
+  ["Understanding of Power BI Projects (PBIP), semantic models, report artifacts and associated branching and merging considerations",
+   "TMDL per table and PBIR per visual so that Git can merge them, lineage tags preserved, conventions linted, report files schema-validated.",
+   ["powerbi/workspace/KestrelSales.SemanticModel/definition/expressions.tmdl", "tools/tmdl.py", D + "adr/0004-power-bi-deployment-path.md"]],
+  ["Coordinating releases across multiple interconnected data and analytics platforms",
+   "Derived order, the contract between platforms, and what state the system is in if a stage fails between jobs.", [D + "04-deployment-sequencing.md", "tools/validate_contracts.py"]],
+  ["Environment-specific configurations, reusable pipeline templates, deployment dependencies, approval processes and release governance",
+   "Covered by the templates, the variable and parameter files, the dependency map and the governance document.", [A + "variables/dev.yml", "powerbi/workspace/parameter.yml", D + "03-release-governance.md"]],
+  ["Ability to independently assess existing technical environments, recommend architectural solutions and lead hands-on implementation",
+   "An assessment method with evidence to collect and red flags, five decision records, and a rollout sequence that delivers value platform by platform.",
+   [D + "07-assessment-and-adoption.md", D + "adr/0003-single-repo-and-build-once.md"]],
+  ["Communication, documentation, analytical and problem-solving skills",
+   "Eight documents, five decision records and two runbooks, plus a verification table that says plainly what has and has not been tested.", ["README.md", D + "runbooks/failed-deployment.md"]],
+
+  ["Preferred qualifications"],
+  ["Snowflake CLI, SnowSQL, schemachange or other Snowflake deployment automation tools",
+   "schemachange 4.4 with its version 2 configuration and out-of-order execution. The Snowflake CLI, the current command-line client, for bootstrap, undo scripts and the drift query. A decision record weighs Snowflake's DCM Projects.",
+   [D + "adr/0002-snowflake-change-tool.md", "snowflake/ops/drift_ddl_outside_pipeline.sql", "snowflake/bootstrap/02_service_users.sql"]],
+  ["Azure Data Factory ARM templates and automated artifact deployment",
+   "ARM export in the build, a custom parameter definition, a check that every environment sets every generated parameter, and Microsoft's pre and post deployment script.",
+   ["tools/check_arm_parameters.py", "adf/arm-template-parameters-definition.json", "adf/scripts/vendor/README.md"]],
+  ["PBIP, TMDL, PBIR, Power BI REST APIs, Microsoft Fabric Git integration or Power BI deployment pipelines",
+   "PBIP, TMDL and PBIR are the source format. The REST API starts the refresh and runs the smoke query. A decision record compares Fabric Git integration, deployment pipelines and fabric-cicd.",
+   ["powerbi/deploy/refresh_semantic_model.py", "powerbi/workspace/KestrelSalesOverview.Report/definition/pages/executive_overview/visuals/net_sales_by_channel/visual.json", D + "adr/0004-power-bi-deployment-path.md"]],
+  ["PowerShell, Python or other scripting languages used for deployment automation",
+   "Python for the planner, checks and deployment scripts, with unit tests. PowerShell for the factory. Bash for bootstrap.",
+   ["tools/tests/test_release_planner.py", "adf/scripts/Invoke-AdfSmokeRun.ps1", "powerbi/scripts/Invoke-BestPracticeAnalyzer.ps1"]],
+  ["GitFlow, trunk-based development or other enterprise branching methodologies",
+   "A decision record compares GitFlow, environment branches and trunk-based development against how these three platforms store their artifacts.", [D + "adr/0001-branching-model.md"]],
+  ["Azure Key Vault, service principals and secure credential management",
+   "Federated service connections, a vault per environment, key-pair service users, a rotation procedure and a decision record on moving to workload identity for Snowflake.",
+   [D + "06-security-and-secrets.md", D + "adr/0005-snowflake-authentication.md", "adf/linkedService/LS_KeyVault.json"]],
+  ["Establishing DataOps standards and release management frameworks across multiple development teams",
+   "Teams extend a versioned template from their own repositories and pass parameters. A fix to the template reaches every team without touching their code.",
+   [A + "templates/governed-release.yml", D + "07-assessment-and-adoption.md"]],
+  ["Mentoring technical teams and driving adoption of CI/CD best practices",
+   "An onboarding checklist, a lab that has people break a contract on purpose, and five adoption measures tracked per team.", [D + "07-assessment-and-adoption.md"]],
+];
+function initCoverage() {
+  const body = $("#coverage-rows");
+  for (const row of COVERAGE) {
+    if (row.length === 1) { body.append(el("tr", { class: "group-row" }, el("td", { colSpan: 3, text: row[0] }))); continue; }
+    const files = el("div", { class: "files" });
+    row[2].forEach((path) => files.append(fileChip(path, baseName(path))));
+    body.append(el("tr", {}, el("td", { class: "req", text: row[0] }), el("td", { class: "how", text: row[1] }), el("td", { class: "where" }, files)));
+  }
+}
+
+/* ======================= decisions ======================= */
+const DECISIONS = [
+  ["Why one repository for three platforms?",
+   "Most features touch more than one platform. One commit means one review, one release, one rollback target, and it is the only arrangement in which a script can check the three against each other. Ownership is kept with required reviewers by path.",
+   D + "adr/0003-single-repo-and-build-once.md"],
+  ["Why trunk-based rather than GitFlow?",
+   "Factory JSON, TMDL and PBIR are generated text. Long-lived branches of generated files are where merges become unresolvable, and Data Factory has one collaboration branch anyway. The release schedule is kept by the approval and change window, not by a branch.",
+   D + "adr/0001-branching-model.md"],
+  ["Why schemachange when Snowflake now recommends DCM Projects?",
+   "schemachange handles data migrations and any object SQL can create, works against a cloned database for pull requests, and is plain SQL files. The views, procedures and grants are already declarative files here and are the first candidates to move to a DCM project behind the same job template.",
+   D + "adr/0002-snowflake-change-tool.md"],
+  ["Why not Power BI deployment pipelines?",
+   "They promote content inside the service, outside Git and outside the gates the other two platforms use. Publishing from the same artifact as a third job gives Power BI the same approval, lock, order and record as everything else.",
+   D + "adr/0004-power-bi-deployment-path.md"],
+  ["What stops a team removing the gates?",
+   "Nothing a team can edit contains them. Checks sit on environments and service connections, and a Required template check refuses any pipeline that does not extend the governed template.",
+   D + "03-release-governance.md"],
+  ["What happens when a stage fails half-way?",
+   "The system keeps working, because each Snowflake change is compatible with the previous release of its consumers. The lock holds the next release back. The runbook says when to re-run, fix forward or roll back.",
+   D + "runbooks/failed-deployment.md"],
+  ["How does an urgent production fix get out while main holds unreleased work?",
+   "A release branch is cut from the production tag, the fix goes through the same validation and the same stages, and it is cherry-picked to main the same day.",
+   D + "runbooks/hotfix.md"],
+  ["How would another team adopt this?",
+   "By extending the template from their own repository with a list of components and environments. The template is versioned by tag, so teams move to a new version in their own pull request.",
+   D + "07-assessment-and-adoption.md"],
+];
+function initDecisions() {
+  const root = $("#qa");
+  for (const [question, answer, path] of DECISIONS) {
+    root.append(el("div", {}, el("h3", { text: question }), el("p", { text: answer }), fileChip(path)));
+  }
+}
+
+/* ======================= code browser ======================= */
+const STARTS = [
+  [A + "templates/governed-release.yml", "The template every team pipeline extends."],
+  [A + "templates/stages/deploy-environment.yml", "Plan stage, then Deploy stage, for one environment."],
+  ["tools/validate_contracts.py", "The cross-platform contract check."],
+  ["tools/release_planner.py", "Deploy, re-verify or skip, in dependency order."],
+  ["snowflake/migrations/repeatable/R__030_presentation_views.sql", "The contract layer Power BI reads."],
+  ["adf/pipeline/PL_Ingest_Sales_Master.json", "The ingestion pipeline and its quality gate."],
+  ["powerbi/workspace/KestrelSales.SemanticModel/definition/tables/Sales.tmdl", "The model as mergeable text."],
+  [A + "rollback.yml", "An earlier release, redeployed in reverse order."],
+];
+const repo = { files: new Map(), current: null };
+const LANGUAGE = { yml: "yaml", yaml: "yaml", sql: "sql", json: "json", pbir: "json", pbism: "json", pbip: "json", platform: "json", py: "python", ps1: "powershell", sh: "bash", md: "markdown" };
+
+function escapeHtml(text) { return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function highlightTmdl(code) {
+  return escapeHtml(code).split("\n").map((line) => {
+    if (/^\s*\/\/\//.test(line)) return '<span class="hljs-comment">' + line + "</span>";
+    // Strings first, with single-quoted attributes, so the later passes cannot match inside the markup.
+    line = line.replace(/"([^"]*)"/g, "<span class='hljs-string'>\"$1\"</span>");
+    line = line.replace(/^(\s*)(table|column|measure|partition|relationship|expression|annotation|ref|model|database|cultureInfo)\b/, "$1<span class='hljs-keyword'>$2</span>");
+    return line.replace(/^(\s*)([A-Za-z]+)(:)/, "$1<span class='hljs-attr'>$2</span>$3");
+  }).join("\n");
+}
+function showFile(path) {
+  const content = repo.files.get(path);
+  if (content == null) return false;
+  repo.current = path;
+  $("#v-path").textContent = path;
+  $("#v-meta").textContent = content.split("\n").length + " lines";
+  const pre = $("#v-code");
+  const ext = path.includes(".") ? path.split(".").pop().toLowerCase() : "";
+  const language = LANGUAGE[ext];
+  let html = null;
+  try {
+    if (ext === "tmdl") html = highlightTmdl(content);
+    else if (language && window.hljs && window.hljs.getLanguage(language) && content.length < 120000) html = window.hljs.highlight(content, { language }).value;
+  } catch (error) { html = null; }
+  if (html == null) pre.textContent = content; else pre.innerHTML = html;
+  pre.scrollTop = 0; pre.scrollLeft = 0;
+  document.querySelectorAll("#tree .leaf").forEach((node) => {
+    const active = node.dataset.path === path;
+    node.setAttribute("aria-current", String(active));
+    if (active) {
+      let parent = node.parentElement;
+      while (parent && parent.id !== "tree") {
+        if (parent.tagName === "UL" && parent.previousElementSibling && parent.previousElementSibling.classList.contains("dir")) {
+          parent.hidden = false; parent.previousElementSibling.setAttribute("aria-expanded", "true");
+        }
+        parent = parent.parentElement;
+      }
+      if (node.scrollIntoView) node.scrollIntoView({ block: "nearest" });
+    }
+  });
+  return true;
+}
+function openFile(path) {
+  if (!repo.files.size) return;
+  $("#filter").value = ""; applyFilter("");
+  if (showFile(path)) $("#code").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+}
+function buildTree(paths) {
+  const root = {};
+  for (const path of paths) {
+    let node = root;
+    const parts = path.split("/");
+    parts.forEach((part, i) => { node = node[part] = node[part] || (i === parts.length - 1 ? null : {}); });
+  }
+  const render = (node, prefix) => {
+    const list = el("ul", {});
+    const names = Object.keys(node).sort((a, b) => ((node[a] === null) - (node[b] === null)) || a.localeCompare(b));
+    for (const name of names) {
+      const path = prefix + name;
+      if (node[name] === null) {
+        list.append(el("li", {}, el("button", { class: "node leaf", "data-path": path, text: name, title: path, onclick: () => showFile(path) })));
+      } else {
+        const children = render(node[name], path + "/");
+        children.hidden = true;
+        const toggle = el("button", { class: "node dir", "aria-expanded": "false", text: name, onclick: () => {
+          children.hidden = !children.hidden; toggle.setAttribute("aria-expanded", String(!children.hidden));
+        } });
+        list.append(el("li", {}, toggle, children));
+      }
+    }
+    return list;
+  };
+  $("#tree").replaceChildren(render(root, ""));
+}
+function applyFilter(text) {
+  const query = text.trim().toLowerCase();
+  document.querySelectorAll("#tree li").forEach((item) => { item.hidden = false; });
+  if (!query) return;
+  document.querySelectorAll("#tree .leaf").forEach((leaf) => { leaf.parentElement.hidden = !leaf.dataset.path.toLowerCase().includes(query); });
+  const dirs = Array.from(document.querySelectorAll("#tree .dir")).reverse();
+  for (const dir of dirs) {
+    const list = dir.nextElementSibling;
+    const any = Array.from(list.children).some((child) => !child.hidden);
+    dir.parentElement.hidden = !any;
+    if (any) { list.hidden = false; dir.setAttribute("aria-expanded", "true"); }
+  }
+}
+async function initCode() {
+  const starts = $("#starts");
+  for (const [path, why] of STARTS) starts.append(el("button", { class: "start", onclick: () => openFile(path) }, el("b", { text: path }), el("span", { text: why })));
+  $("#filter").addEventListener("input", (event) => applyFilter(event.target.value));
+  $("#copy").addEventListener("click", async () => {
+    const button = $("#copy");
+    try { await navigator.clipboard.writeText(repo.files.get(repo.current) || ""); button.textContent = "Copied"; }
+    catch (error) { button.textContent = "Select the text to copy"; }
+    setTimeout(() => { button.textContent = "Copy"; }, 1800);
+  });
+  try {
+    const response = await fetch("repo.json");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const text = await response.text();
+    const records = text.split("\n").map((line) => line.trim().replace(/,$/, "")).filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
+    for (const record of records) repo.files.set(record.path, record.content);
+    buildTree(Array.from(repo.files.keys()));
+    showFile(STARTS[0][0]);
+  } catch (error) {
+    $("#v-path").textContent = "The repository files could not be loaded";
+    $("#v-code").textContent = "This page reads the files from repo.json, which is published next to it. Reload the page to try again. The rest of the page does not depend on it.";
+  }
+}
+
+/* ======================= wiring ======================= */
+document.addEventListener("click", (event) => {
+  const chip = event.target.closest(".file");
+  if (chip && chip.dataset.file) openFile(chip.dataset.file);
+});
+function initNav() {
+  const links = Array.from(document.querySelectorAll("#nav a"));
+  const sections = links.map((link) => document.getElementById(link.getAttribute("href").slice(1)));
+  const mark = () => {
+    let active = 0;
+    sections.forEach((section, i) => { if (section && section.getBoundingClientRect().top < 140) active = i; });
+    links.forEach((link, i) => link.setAttribute("aria-current", String(i === active)));
+  };
+  window.addEventListener("scroll", mark, { passive: true });
+  mark();
+}
+
+if (EVIDENCE.pytest) $("#st-tests").textContent = EVIDENCE.pytest.replace(/ in .*$/, "");
+initRun();
+initBreaker();
+initPlans();
+initCoverage();
+initDecisions();
+initNav();
+initCode();
+(function initTheme() {
+  const root = document.documentElement;
+  const button = document.getElementById("theme");
+  if (!button) return;
+  let stored = null;
+  try { stored = localStorage.getItem("dataops-theme"); } catch (error) { stored = null; }
+  if (stored === "dark" || stored === "light") root.setAttribute("data-theme", stored);
+  const isDark = () => root.hasAttribute("data-theme")
+    ? root.getAttribute("data-theme") === "dark"
+    : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const label = () => { button.textContent = isDark() ? "Light theme" : "Dark theme"; };
+  button.addEventListener("click", () => {
+    const next = isDark() ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("dataops-theme", next); } catch (error) { /* theme still applies for this visit */ }
+    label();
+  });
+  label();
+})();
+</script>
+</body>
+</html>
